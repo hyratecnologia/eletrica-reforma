@@ -1,0 +1,501 @@
+{
+  "version": 1,
+  "settings": {
+    "sistema": "220/380",
+    "forro": 2.6
+  },
+  "circuits": [
+    {
+      "id": "C1",
+      "nome": "Iluminação — casa",
+      "tipo": "ilum",
+      "fase": "A",
+      "dr": false
+    },
+    {
+      "id": "C2",
+      "nome": "Iluminação — anexo/externa",
+      "tipo": "ilum",
+      "fase": "B",
+      "dr": true
+    },
+    {
+      "id": "C3",
+      "nome": "TUG — sala, quarto, escritório",
+      "tipo": "tug",
+      "fase": "A",
+      "dr": false
+    },
+    {
+      "id": "C4",
+      "nome": "TUG — cozinha",
+      "tipo": "tug",
+      "fase": "B",
+      "dr": true
+    },
+    {
+      "id": "C5",
+      "nome": "TUG — lavanderia",
+      "tipo": "tug",
+      "fase": "A",
+      "dr": true
+    },
+    {
+      "id": "C6",
+      "nome": "TUG — banheiros",
+      "tipo": "tug",
+      "fase": "B",
+      "dr": true
+    },
+    {
+      "id": "C7",
+      "nome": "Chuveiro — banheiro",
+      "tipo": "tue",
+      "fase": "A",
+      "dr": true
+    },
+    {
+      "id": "C8",
+      "nome": "Chuveiro — banheiro novo",
+      "tipo": "tue",
+      "fase": "B",
+      "dr": true
+    }
+  ],
+  "devices": [
+    {
+      "id": "3mgte87",
+      "type": "tug_baixa",
+      "x": 1.94,
+      "z": 7.69,
+      "y": 0.3,
+      "nx": -1,
+      "nz": 0,
+      "pot": 100,
+      "nome": "",
+      "circuito": "C3",
+      "obs": ""
+    },
+    {
+      "id": "m9gxnec",
+      "type": "interruptor",
+      "x": 1.94,
+      "z": 7.69,
+      "y": 1.1,
+      "nx": -1,
+      "nz": 0,
+      "pot": 0,
+      "nome": "2 teclas (lâmpada + fita de LED)",
+      "circuito": "",
+      "obs": ""
+    },
+    {
+      "id": "vmbnqpz",
+      "type": "tug_baixa",
+      "x": 1.54,
+      "z": 9.74,
+      "y": 0.3,
+      "nx": 0,
+      "nz": -1,
+      "pot": 100,
+      "nome": "",
+      "circuito": "C3",
+      "obs": ""
+    },
+    {
+      "id": "1te27tr",
+      "type": "interruptor",
+      "x": 1.11,
+      "z": 6.58,
+      "y": 1.1,
+      "nx": 0,
+      "nz": -1,
+      "pot": 0,
+      "nome": "1 tecla (lâmpada)",
+      "circuito": "",
+      "obs": ""
+    },
+    {
+      "id": "8yco8vi",
+      "type": "arandela",
+      "x": 0.16,
+      "z": 5.65,
+      "y": 1.6,
+      "nx": 1,
+      "nz": 0,
+      "pot": 60,
+      "nome": "ao lado do espelho",
+      "circuito": "C2",
+      "obs": ""
+    },
+    {
+      "id": "cr108y9",
+      "type": "tug_media",
+      "x": 0.16,
+      "z": 5.65,
+      "y": 1.2,
+      "nx": 1,
+      "nz": 0,
+      "pot": 600,
+      "nome": "com 2 interruptores (arandela + fita de LED)",
+      "circuito": "C6",
+      "obs": ""
+    },
+    {
+      "id": "2j5t7vy",
+      "type": "chuveiro",
+      "x": 0.16,
+      "z": 4.15,
+      "y": 2.2,
+      "nx": 1,
+      "nz": 0,
+      "pot": 7500,
+      "nome": "",
+      "circuito": "C8",
+      "obs": ""
+    },
+    {
+      "id": "h6orduo",
+      "type": "interruptor",
+      "x": 1.94,
+      "z": 2.56,
+      "y": 1.1,
+      "nx": -1,
+      "nz": 0,
+      "pot": 0,
+      "nome": "",
+      "circuito": "",
+      "obs": ""
+    },
+    {
+      "id": "8rrav1o",
+      "type": "quadro",
+      "x": 4.69,
+      "z": 6.2918695839704855,
+      "y": 1.5,
+      "nx": 1,
+      "nz": 0,
+      "pot": 0,
+      "nome": "",
+      "circuito": "",
+      "obs": ""
+    }
+  ],
+  "conduits": [
+    {
+      "id": "8vwh3wy",
+      "pts": [
+        [
+          4.69,
+          1.75,
+          6.292
+        ],
+        [
+          4.69,
+          2.65,
+          6.292
+        ]
+      ],
+      "diam": 25,
+      "circuitos": [
+        "C2",
+        "C3",
+        "C6"
+      ],
+      "obs": "gerado automaticamente",
+      "auto": true
+    },
+    {
+      "id": "i8rzelo",
+      "pts": [
+        [
+          1.05,
+          2.65,
+          5.1
+        ],
+        [
+          1.05,
+          2.65,
+          8.25
+        ]
+      ],
+      "diam": 20,
+      "circuitos": [
+        "C3"
+      ],
+      "obs": "gerado automaticamente",
+      "auto": true
+    },
+    {
+      "id": "s9jzqh0",
+      "pts": [
+        [
+          4.69,
+          2.65,
+          6.292
+        ],
+        [
+          1.05,
+          2.65,
+          6.292
+        ],
+        [
+          1.05,
+          2.65,
+          5.1
+        ]
+      ],
+      "diam": 25,
+      "circuitos": [
+        "C2",
+        "C3",
+        "C6"
+      ],
+      "obs": "gerado automaticamente",
+      "auto": true
+    },
+    {
+      "id": "ef4pk4u",
+      "pts": [
+        [
+          1.05,
+          2.65,
+          5.1
+        ],
+        [
+          1.05,
+          2.65,
+          2.9
+        ]
+      ],
+      "diam": 20,
+      "circuitos": [],
+      "obs": "gerado automaticamente",
+      "auto": true
+    },
+    {
+      "id": "dy24yps",
+      "pts": [
+        [
+          4.69,
+          1.75,
+          6.412
+        ],
+        [
+          4.69,
+          2.65,
+          6.412
+        ],
+        [
+          0.16,
+          2.65,
+          6.412
+        ],
+        [
+          0.16,
+          2.65,
+          4.15
+        ],
+        [
+          0.16,
+          2.2,
+          4.15
+        ]
+      ],
+      "diam": 20,
+      "circuitos": [
+        "C8"
+      ],
+      "obs": "gerado automaticamente",
+      "auto": true
+    },
+    {
+      "id": "kumhxwk",
+      "pts": [
+        [
+          1.94,
+          0.3,
+          7.69
+        ],
+        [
+          1.94,
+          2.65,
+          7.69
+        ],
+        [
+          1.05,
+          2.65,
+          7.69
+        ],
+        [
+          1.05,
+          2.65,
+          8.25
+        ]
+      ],
+      "diam": 20,
+      "circuitos": [
+        "C3"
+      ],
+      "obs": "gerado automaticamente",
+      "auto": true
+    },
+    {
+      "id": "530nsgu",
+      "pts": [
+        [
+          1.94,
+          1.1,
+          7.69
+        ],
+        [
+          1.94,
+          2.65,
+          7.69
+        ],
+        [
+          1.05,
+          2.65,
+          7.69
+        ],
+        [
+          1.05,
+          2.65,
+          8.25
+        ]
+      ],
+      "diam": 20,
+      "circuitos": [],
+      "obs": "gerado automaticamente",
+      "auto": true
+    },
+    {
+      "id": "5qmktmy",
+      "pts": [
+        [
+          1.54,
+          0.3,
+          9.74
+        ],
+        [
+          1.54,
+          2.65,
+          9.74
+        ],
+        [
+          1.54,
+          2.65,
+          8.25
+        ],
+        [
+          1.05,
+          2.65,
+          8.25
+        ]
+      ],
+      "diam": 20,
+      "circuitos": [
+        "C3"
+      ],
+      "obs": "gerado automaticamente",
+      "auto": true
+    },
+    {
+      "id": "v8wayql",
+      "pts": [
+        [
+          1.11,
+          1.1,
+          6.58
+        ],
+        [
+          1.11,
+          2.65,
+          6.58
+        ],
+        [
+          1.11,
+          2.65,
+          5.1
+        ],
+        [
+          1.05,
+          2.65,
+          5.1
+        ]
+      ],
+      "diam": 20,
+      "circuitos": [
+        "C2"
+      ],
+      "obs": "gerado automaticamente",
+      "auto": true
+    },
+    {
+      "id": "r4sgddb",
+      "pts": [
+        [
+          0.16,
+          1.2,
+          5.65
+        ],
+        [
+          0.16,
+          1.6,
+          5.65
+        ],
+        [
+          0.16,
+          2.65,
+          5.65
+        ],
+        [
+          1.05,
+          2.65,
+          5.65
+        ],
+        [
+          1.05,
+          2.65,
+          5.1
+        ]
+      ],
+      "diam": 20,
+      "circuitos": [
+        "C2",
+        "C6"
+      ],
+      "obs": "eletroduto único e reto: arandela em cima, tomada com interruptores embaixo, ao lado do espelho",
+      "auto": false
+    },
+    {
+      "id": "w1todz5",
+      "pts": [
+        [
+          1.94,
+          1.1,
+          2.56
+        ],
+        [
+          1.94,
+          2.65,
+          2.56
+        ],
+        [
+          1.05,
+          2.65,
+          2.56
+        ],
+        [
+          1.05,
+          2.65,
+          2.9
+        ]
+      ],
+      "diam": 20,
+      "circuitos": [],
+      "obs": "gerado automaticamente",
+      "auto": true
+    }
+  ]
+}
