@@ -130,16 +130,16 @@
     },
     {
       "id": "2j5t7vy",
-      "type": "tug_alta",
+      "type": "tue",
       "x": 0.16,
       "z": 3.983,
       "y": 2.3,
       "nx": 1,
       "nz": 0,
-      "pot": 100,
-      "nome": "Chuveiro",
+      "pot": 7500,
+      "nome": "do chuveiro, 7500 W",
       "circuito": "C8",
-      "obs": ""
+      "obs": "Chuveiro de 7500 W: ligação direta com conector de porcelana, sem plugue de tomada."
     },
     {
       "id": "h6orduo",
@@ -683,6 +683,19 @@
       "nome": "",
       "livre": false,
       "base": 1.05
+    },
+    {
+      "id": "chuv7w2",
+      "type": "chuveiro",
+      "x": 0.35,
+      "z": 4.15,
+      "rot": 90,
+      "l": 0.22,
+      "c": 0.38,
+      "a": 0.2,
+      "nome": "",
+      "livre": false,
+      "base": 2.05
     }
   ]
 }

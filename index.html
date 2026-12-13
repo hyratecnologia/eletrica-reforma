@@ -179,7 +179,7 @@
       <summary class="ttl">Móveis</summary>
       <div id="moveisPal"></div>
       <label class="opt"><input type="checkbox" id="verMoveis" checked autocomplete="off"> Mostrar móveis</label>
-      <p class="note">Largura × comprimento em cm (espelho: largura × altura). Escolha e clique perto da parede; depois ajuste as medidas no painel.</p>
+      <p class="note">Largura × comprimento em cm (espelho e chuveiro: largura × altura). Escolha e clique perto da parede; depois ajuste as medidas no painel.</p>
     </details>
     <div class="grp">
       <div class="ttl">Opções</div>
@@ -1685,6 +1685,11 @@ function desenharMedidas(){
       if (r) ocupados.push(faixa(uo, o.y, U(r.x, r.z), o.y, 0.04));
       if (showLabels) ocupados.push({ u: uo, v: o.y + 0.17, w: 0.45, h: 0.16 });
     }
+    // móvel pendurado que sai da parede taparia a plaquinha (visto de baixo, tapa também um pouco acima dele)
+    for (const m of state.moveis || []) if (pendurado(m) && m.c > 0.04) {
+      const [fx, fz] = frenteDe(m);
+      if (fx*d.nx + fz*d.nz > 0.99 && naFace(m.x - fx*m.c/2, m.z - fz*m.c/2)) ocupados.push({ u: U(m.x, m.z), v: baseDe(m) + m.a/2 + 0.06, w: m.l, h: m.a + 0.12 });
+    }
     const sel = selected && selected.kind === 'device' && selected.id === d.id, cor = sel ? '#ff7a1a' : TYPES[d.type].cor;
     const { material, scale: { x: w, y: h } } = cartao([`${n}. Altura ${cm(d.y)} cm`, ...quebrar(refCurta(ref), 17), ...(ref?.aviso ? quebrar('⚠ ' + ref.aviso, 17) : [])], { cor, alerta: avisos.length > 0, letra: 0.08 });
     const sala = roomAt(d.x + d.nx*0.05, d.z + d.nz*0.05);
@@ -1934,7 +1939,7 @@ async function iniciarVisita(){
 /* =====================================================================
    MÓVEIS (só para conferir espaço e posição das tomadas; não entram em nenhum cálculo)
    movel: { id, type, x, z, rot, l, c, a, nome, livre, base }  — medidas em metros, rot em graus
-   base = altura do piso até embaixo do móvel; só existe nos pendurados na parede (espelho).
+   base = altura do piso até embaixo do móvel; só existe nos pendurados na parede (espelho, chuveiro).
    (x,z) é o centro; c (comprimento) vai da parede para a frente; l é a largura; a é a altura.
    livre = true quando o usuário girou à mão: aí o móvel não se alinha mais sozinho com a parede.
    ===================================================================== */
@@ -1942,6 +1947,7 @@ const MOVEIS = {
   vaso:       { nome:'Vaso monobloco',       l:0.42, c:0.57, a:0.72, cor:'#ffffff' },
   lavatorio:  { nome:'Lavatório', l:0.60, c:0.45, a:0.85, cor:'#b08d63' },
   espelho:    { nome:'Espelho',              l:0.70, c:0.02, a:0.85, cor:'#5f666b', base:1.05 },   // topo a 1,90
+  chuveiro:   { nome:'Chuveiro (aparelho)',  l:0.22, c:0.38, a:0.20, cor:'#f4f6f7', base:2.05 },   // só o desenho; a ligação elétrica é um ponto à parte
   cama_casal: { nome:'Cama de casal',        l:1.38, c:1.88, a:0.95, cor:'#8a6b4e' },
   cama_solt:  { nome:'Cama de solteiro',     l:0.88, c:1.88, a:0.95, cor:'#8a6b4e' },
   roupeiro:   { nome:'Guarda-roupa',         l:1.80, c:0.55, a:2.20, cor:'#a98559' },
@@ -2005,6 +2011,13 @@ function pecasMovel(m){
       r.moveTo(x, y); r.lineTo(x + v*w, y); r.lineTo(x + v*(w + 0.42), y + v*0.6); r.lineTo(x + v*0.42, y + v*0.6);
       poe(new THREE.ShapeGeometry(r), 0, a/2, z + 0.001, '#e6f1f6');
     }
+  } else if (m.type === 'chuveiro') {
+    const R = Math.min(l, c)/2, zc = c/2 - R, tubo = '#aeb6bb', cano = a*0.86;
+    poe(new THREE.CylinderGeometry(R, R*0.92, a*0.18, 32), 0, a*0.12, zc, '#c9d2d6');         // espalhador
+    poe(new THREE.CylinderGeometry(R*0.55, R, a*0.42, 32), 0, a*0.42, zc);
+    poe(new THREE.CylinderGeometry(0.013, 0.013, cano - a*0.6, 14), 0, (cano + a*0.6)/2, zc, tubo);
+    poe(new THREE.CylinderGeometry(0.013, 0.013, zc + c/2 + 0.013, 14).rotateX(Math.PI/2), 0, cano, (zc - c/2 + 0.013)/2, tubo);
+    poe(new THREE.CylinderGeometry(0.035, 0.035, 0.012, 22).rotateX(Math.PI/2), 0, cano, -c/2 + 0.006, tubo);
   } else if (m.type.startsWith('cama')) {
     bloco(l, a, 0.05, 0, 0, -c/2 + 0.025); bloco(l, 0.28, c - 0.05, 0, 0, 0.025); bloco(l*0.98, 0.22, c - 0.07, 0, 0.28, 0.025, '#f2f0ec');
     const n = l > 1.1 ? 2 : 1, w = (l - 0.1) / n - 0.08;
@@ -2181,16 +2194,17 @@ function propsMovel(){
   return `<h3>${esc(m.nome || MOVEIS[m.type].nome)}</h3>
     <div class="field"><label>Tipo</label><select data-mov="type">${Object.entries(MOVEIS).map(([k, v]) => `<option value="${k}" ${k === m.type ? 'selected' : ''}>${v.nome}</option>`).join('')}</select></div>
     <div class="field"><label>Descrição</label><input data-mov="nome" value="${esc(m.nome)}" placeholder="ex.: marca e modelo"></div>
-    ${pend ? campo('l', 'Largura', 'de lado a lado') + campo('a', 'Altura', 'de baixo até o topo do espelho') + campo('base', 'Do piso até a base', 'altura em que ele começa', 0) + campo('c', 'Espessura', 'da parede para a frente', 1)
+    ${pend ? campo('l', 'Largura', 'de lado a lado') + campo('a', 'Altura', 'de baixo até o topo') + campo('base', 'Do piso até a base', 'altura em que ele começa', 0) + campo('c', m.type === 'espelho' ? 'Espessura' : 'Comprimento', 'da parede para a frente', 1)
       + `<div class="field"><label>Topo</label><div class="ro ${passa ? 'bad' : ''}">${cm(baseDe(m) + m.a)} cm do piso${passa ? ': passa do forro' : ''}</div></div>`
       + (tampa.length ? `<div class="field"><label>Atenção</label><div class="ro bad">fica em cima da caixa: ${tampa.map(d => esc(TYPES[d.type].nome)).join(', ')}</div></div>` : '')
     : campo('c', 'Comprimento', 'da parede para a frente') + campo('l', 'Largura', 'de lado a lado') + campo('a', 'Altura', 'do piso ao topo')}
     ${m.type === 'vaso' ? `<p class="note">Altura total com a caixa acoplada; o assento fica a ${cm(ASSENTO)} cm. Com altura de até 55 cm o vaso é desenhado sem caixa.</p>` : ''}
+    ${m.type === 'chuveiro' ? '<p class="note">Este é só o desenho do aparelho. O ponto elétrico é uma Tomada TUE à parte, com a potência do chuveiro.</p>' : ''}
     ${pend ? '' : `<div class="field"><label>Giro (graus)</label><input type="number" step="15" data-mov="rot" value="${m.rot}"></div>`}
     <div class="field"><label>Cômodo</label><div class="ro">${r ? r.nome : '—'}</div></div>
     <div class="field"><label>Espaço livre</label><div class="ro ${bateNaParede(m) ? 'bad' : ''}">${bateNaParede(m) ? 'não cabe aqui: bate na parede' : textoFolgas(m)}</div></div>
     <div class="btnrow">${pend ? '' : '<button class="b pri" data-mact="girar">Girar 90° (R)</button><button class="b" data-mact="parede">Alinhar com a parede</button>'}<button class="b" data-mact="dup">Duplicar</button><button class="b danger" data-act="del">Excluir</button></div>
-    <p class="note">${pend ? 'Para mover: arraste o espelho pela parede. A altura muda só no campo acima.' : 'Para mover: arraste o móvel na vista. Ele encosta sozinho nas paredes. Comprimento é a medida da parede para a frente;'} ${pend ? 'Esquerda' : 'esquerda'} e direita são de quem olha o móvel de frente.</p>`;
+    <p class="note">${pend ? 'Para mover: arraste o móvel pela parede. A altura muda só no campo acima.' : 'Para mover: arraste o móvel na vista. Ele encosta sozinho nas paredes. Comprimento é a medida da parede para a frente;'} ${pend ? 'Esquerda' : 'esquerda'} e direita são de quem olha o móvel de frente.</p>`;
 }
 body.addEventListener('change', e => {
   const f = e.target.dataset.mov, m = f && movelSel(); if (!m) return;
