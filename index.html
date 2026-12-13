@@ -179,7 +179,7 @@
       <summary class="ttl">Móveis</summary>
       <div id="moveisPal"></div>
       <label class="opt"><input type="checkbox" id="verMoveis" checked autocomplete="off"> Mostrar móveis</label>
-      <p class="note">Largura × comprimento em cm. Escolha e clique perto da parede; depois ajuste as medidas no painel.</p>
+      <p class="note">Largura × comprimento em cm (espelho: largura × altura). Escolha e clique perto da parede; depois ajuste as medidas no painel.</p>
     </details>
     <div class="grp">
       <div class="ttl">Opções</div>
@@ -724,7 +724,7 @@ function setTool(t){
   if (t.startsWith('place:')) {
     const ty = TYPES[t.slice(6)];
     hintEl.textContent = ty.mount === 'ceil' ? `${ty.nome}: clique no piso do cômodo (o ponto vai para o teto, ${fmt(H)} m).` : `${ty.nome}: clique na face da parede (altura padrão ${fmt(ty.h)} m). Esc volta para seleção.`;
-  } else if (t.startsWith('movel:')) hintEl.textContent = `${MOVEIS[t.slice(6)].nome}: clique no piso, perto da parede onde ele vai encostar. Esc volta para seleção.`;
+  } else if (t.startsWith('movel:')) hintEl.textContent = `${MOVEIS[t.slice(6)].nome}: ${MOVEIS[t.slice(6)].base !== undefined ? 'clique na parede onde ele vai ficar' : 'clique no piso, perto da parede onde ele vai encostar'}. Esc volta para seleção.`;
   else hintEl.textContent = hints[t];
   renderer.domElement.style.cursor = t === 'select' ? 'default' : 'crosshair';
 }
@@ -746,10 +746,11 @@ function realcarParede(w){
 function atualizarOcultas(){
   realcarParede(null);
   const d = selected?.kind === 'device' && state.devices.find(x => x.id === selected.id);
-  if (d && pontoOculto(d)) selected = null;        // não deixa selecionado algo que sumiu (Del apagaria sem ver)
+  const m = movelSel();
+  if ((d && pontoOculto(d)) || (m && movelOculto(m))) selected = null;        // não deixa selecionado algo que sumiu (Del apagaria sem ver)
   const b = document.getElementById('mostrarParedes');
   b.hidden = !ocultas.size; b.textContent = `Mostrar paredes escondidas (${ocultas.size})`;
-  mostrarMalhas(); rebuildDevices(); rebuildConduits(); renderPanel();
+  mostrarMalhas(); rebuildMoveis(); rebuildDevices(); rebuildConduits(); renderPanel();
 }
 document.getElementById('mostrarParedes').onclick = () => { ocultas.clear(); atualizarOcultas(); };
 
@@ -875,21 +876,23 @@ renderer.domElement.addEventListener('pointerdown', e => {
       dragging = { id: hit.object.userData.id, moved: false };
       controls.enabled = false;
     }
-    const m = !hit && movelSel(), piso = m && pickMovel(e)?.object.userData.id === m.id && pick(e, floorMeshes);
+    const m = !hit && movelSel(), naParede = m && pendurado(m), piso = m && pickMovel(e)?.object.userData.id === m.id && (naParede ? sobPendurado(e, m) : pick(e, floorMeshes));
     if (piso) {
       dragging = { movel: m.id, moved: false, dx: m.x - piso.point.x, dz: m.z - piso.point.z };
+      if (naParede) { const [fx, fz] = frenteDe(m); dragging.du = dragging.dx*fz - dragging.dz*fx; }
       controls.enabled = false;
     }
   }
 });
 renderer.domElement.addEventListener('pointermove', e => {
   if (dragging?.movel) {
-    const m = movelSel(), hit = pick(e, floorMeshes); if (!m || !hit) return;
+    const m = movelSel(), hit = m && (pendurado(m) ? sobPendurado(e, m) : pick(e, floorMeshes)); if (!hit) return;
     if (!dragging.moved) {
       if (Math.hypot(e.clientX - down.x, e.clientY - down.y) <= 5) return;   // tremida do clique não move
       snapshot(); dragging.moved = true;
     }
-    posicionar(m, snap(hit.point.x + dragging.dx, 0.01), snap(hit.point.z + dragging.dz, 0.01), 0.12);
+    if (pendurado(m)) moverPendurado(m, hit, dragging);
+    else posicionar(m, snap(hit.point.x + dragging.dx, 0.01), snap(hit.point.z + dragging.dz, 0.01), 0.12);
     rebuildMoveis(); setHover(textoFolgas(m));
     return;
   }
@@ -1930,13 +1933,15 @@ async function iniciarVisita(){
 
 /* =====================================================================
    MÓVEIS (só para conferir espaço e posição das tomadas; não entram em nenhum cálculo)
-   movel: { id, type, x, z, rot, l, c, a, nome, livre }  — medidas em metros, rot em graus
+   movel: { id, type, x, z, rot, l, c, a, nome, livre, base }  — medidas em metros, rot em graus
+   base = altura do piso até embaixo do móvel; só existe nos pendurados na parede (espelho).
    (x,z) é o centro; c (comprimento) vai da parede para a frente; l é a largura; a é a altura.
    livre = true quando o usuário girou à mão: aí o móvel não se alinha mais sozinho com a parede.
    ===================================================================== */
 const MOVEIS = {
   vaso:       { nome:'Vaso monobloco',       l:0.42, c:0.57, a:0.72, cor:'#ffffff' },
   lavatorio:  { nome:'Lavatório', l:0.60, c:0.45, a:0.85, cor:'#b08d63' },
+  espelho:    { nome:'Espelho',              l:0.70, c:0.02, a:0.85, cor:'#5f666b', base:1.05 },   // topo a 1,90
   cama_casal: { nome:'Cama de casal',        l:1.38, c:1.88, a:0.95, cor:'#8a6b4e' },
   cama_solt:  { nome:'Cama de solteiro',     l:0.88, c:1.88, a:0.95, cor:'#8a6b4e' },
   roupeiro:   { nome:'Guarda-roupa',         l:1.80, c:0.55, a:2.20, cor:'#a98559' },
@@ -1952,6 +1957,10 @@ const MOVEIS = {
 const ASSENTO = 0.43;          // altura do assento do vaso; acima disso é a caixa acoplada
 const movelObjs = [];
 const frenteDe = m => { const r = m.rot * Math.PI / 180; return [Math.sin(r), Math.cos(r)]; };
+
+const pendurado = m => MOVEIS[m.type]?.base !== undefined;
+const baseDe = m => pendurado(m) ? m.base ?? MOVEIS[m.type].base : 0;
+const movelOculto = m => { const [fx, fz] = frenteDe(m); return pendurado(m) && emOculta(m.x - fx*m.c/2, m.z - fz*m.c/2, fx, fz); };   // some junto com a parede escondida
 
 // peças no sistema do móvel: x = largura, z = comprimento (fundo em -c/2, frente em +c/2), y = altura
 function pecasMovel(m){
@@ -1985,6 +1994,17 @@ function pecasMovel(m){
     bloco(l*0.96, a - 0.04, c*0.94, 0, 0, -c*0.03); bloco(l, 0.04, c, 0, a - 0.04, 0, '#ffffff');
     const cuba = new THREE.CylinderGeometry(0.5, 0.5, 0.004, 28).scale(l*0.62, 1, c*0.58); poe(cuba, 0, a + 0.002, c*0.04, '#cfd6da');
     bloco(0.025, 0.14, 0.025, 0, a, -c*0.38, '#9aa0a6'); bloco(0.02, 0.02, c*0.28, 0, a + 0.12, -c*0.26, '#9aa0a6');
+  } else if (m.type === 'espelho') {
+    // fino: moldura com o vidro rente à parede, para as linhas de cota e as plaquinhas aparecerem por cima; grosso (armário com espelho): vidro na frente
+    const q = Math.min(0.015, l*0.1, a*0.1), fino = c <= 0.04, z = (fino ? -c/2 : c/2) + 0.002, vl = l - 2*q, va = a - 2*q;
+    if (fino) { for (const i of [-1, 1]) { bloco(q, a, c, i*(l - q)/2, 0, 0); bloco(vl, q, c, 0, i < 0 ? 0 : a - q, 0); } }
+    else bloco(l, a, c, 0, 0, 0);
+    poe(new THREE.PlaneGeometry(vl, va), 0, a/2, z, '#b9d3df');
+    for (const [k, w] of [[0.02, 0.16], [0.24, 0.05]]) {            // riscos de brilho
+      const r = new THREE.Shape(), v = Math.min(vl, va), x = -v*0.36 + v*k, y = -v*0.3;
+      r.moveTo(x, y); r.lineTo(x + v*w, y); r.lineTo(x + v*(w + 0.42), y + v*0.6); r.lineTo(x + v*0.42, y + v*0.6);
+      poe(new THREE.ShapeGeometry(r), 0, a/2, z + 0.001, '#e6f1f6');
+    }
   } else if (m.type.startsWith('cama')) {
     bloco(l, a, 0.05, 0, 0, -c/2 + 0.025); bloco(l, 0.28, c - 0.05, 0, 0, 0.025); bloco(l*0.98, 0.22, c - 0.07, 0, 0.28, 0.025, '#f2f0ec');
     const n = l > 1.1 ? 2 : 1, w = (l - 0.1) / n - 0.08;
@@ -2019,9 +2039,9 @@ function rebuildMoveis(){
   // na planta do modo pedreiro os móveis tampariam as caixas; no celular ele tem o botão para ocultar
   groups.moveis.visible = (VISITA || !(pedreiro && mode2D)) && document.getElementById('verMoveis').checked;
   for (const m of state.moveis) {
-    if (!MOVEIS[m.type] || moveisNaFrente.has(m.id)) continue;
+    if (!MOVEIS[m.type] || moveisNaFrente.has(m.id) || movelOculto(m)) continue;
     const sel = selected && selected.kind === 'movel' && selected.id === m.id, g = new THREE.Group();
-    g.position.set(m.x, 0.004, m.z); g.rotation.y = m.rot * Math.PI / 180;
+    g.position.set(m.x, 0.004 + baseDe(m), m.z); g.rotation.y = m.rot * Math.PI / 180;
     for (const [geo, x, y, z, cor] of pecasMovel(m)) {
       const o = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color:cor, roughness:0.7, emissive: sel ? '#ff7a1a' : '#000', emissiveIntensity: sel ? 0.35 : 0 }));
       o.position.set(x, y, z); o.userData = { kind:'movel', id:m.id };
@@ -2032,6 +2052,10 @@ function rebuildMoveis(){
       const [w, c] = [m.l/2, m.c/2], pts = [[-w,-c],[w,-c],[w,c],[-w,c]].map(([x, z]) => new THREE.Vector3(x, 3, z));
       const b = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: sel ? '#ff7a1a' : '#4a453e', depthTest:false, transparent:true }));
       b.renderOrder = 18; g.add(b);
+      if (m.c < 0.12) {          // fino demais para o mouse acertar visto de cima: área de clique maior, invisível
+        const o = new THREE.Mesh(new THREE.BoxGeometry(m.l, 0.01, 0.12), new THREE.MeshBasicMaterial({ colorWrite:false, depthWrite:false }));
+        o.position.y = m.a; o.userData = { kind:'movel', id:m.id }; g.add(o); movelObjs.push(o);
+      }
       if (showLabels) { const s = makeTextSprite(m.nome || MOVEIS[m.type].nome, { size:36, color:'#1d1d1f', bg:'rgba(255,255,255,.75)', worldH:0.13 }); s.position.y = 3.05; s.renderOrder = 19; g.add(s); }
     }
     groups.moveis.add(g);
@@ -2044,7 +2068,7 @@ function rebuildMoveis(){
 function noEixoDaParede(w, m){
   const L = Math.hypot(w.b[0]-w.a[0], w.b[1]-w.a[1]), ux = (w.b[0]-w.a[0]) / L, uz = (w.b[1]-w.a[1]) / L;
   const dx = m.x - w.a[0], dz = m.z - w.a[1], [fx, fz] = frenteDe(m), ao = Math.abs(fx*ux + fz*uz), at = Math.abs(fz*ux - fx*uz);
-  return { L, ux, uz, esp: (w.muro ? 0.15 : TH) / 2, t: dx*ux + dz*uz, v: dz*ux - dx*uz, ht: at*m.l/2 + ao*m.c/2, hv: ao*m.l/2 + at*m.c/2 };
+  return { L, ux, uz, at, esp: (w.muro ? 0.15 : TH) / 2, t: dx*ux + dz*uz, v: dz*ux - dx*uz, ht: at*m.l/2 + ao*m.c/2, hv: ao*m.l/2 + at*m.c/2 };
 }
 const anda = (m, e, dt, dv) => { m.x += e.ux*dt - e.uz*dv; m.z += e.uz*dt + e.ux*dv; };
 // tira o móvel de dentro das paredes e gruda nas que estão a menos de 8 cm
@@ -2079,8 +2103,8 @@ function folgasMovel(m){
   const doMovel = o => { const [fx, fz] = frenteDe(o); return ret(o.x, o.z, fz, -fx, o.l/2, o.c/2); };
   const obst = [
     ...WALLS.map(w => { const L = Math.hypot(w.b[0]-w.a[0], w.b[1]-w.a[1]); return ret((w.a[0]+w.b[0])/2, (w.a[1]+w.b[1])/2, (w.b[0]-w.a[0])/L, (w.b[1]-w.a[1])/L, L/2, (w.muro ? 0.15 : TH)/2); }),
-    ...COUNTERS.map(c => ret((c.x1+c.x2)/2, (c.z1+c.z2)/2, 1, 0, (c.x2-c.x1)/2, (c.z2-c.z1)/2)),
-    ...state.moveis.filter(o => o.id !== m.id && MOVEIS[o.type]).map(doMovel) ];
+    ...COUNTERS.filter(c => c.h > baseDe(m)).map(c => ret((c.x1+c.x2)/2, (c.z1+c.z2)/2, 1, 0, (c.x2-c.x1)/2, (c.z2-c.z1)/2)),
+    ...state.moveis.filter(o => o.id !== m.id && MOVEIS[o.type] && baseDe(o) < baseDe(m) + m.a && baseDe(m) < baseDe(o) + o.a).map(doMovel) ];   // espelho em cima da pia não disputa espaço com ela
   const [fx, fz] = frenteDe(m), dir = [fz, -fx];
   const livre = (dx, dz, meia, px, pz, meiaLat) => {
     let menor = Infinity;
@@ -2101,38 +2125,72 @@ function folgasMovel(m){
 }
 const textoFolgas = m => { const f = folgasMovel(m), t = v => v === Infinity ? 'livre' : cm(v) + ' cm'; return `esquerda ${t(f.esq)} · direita ${t(f.dir)} · frente ${t(f.frente)}`; };
 
+// pontos de parede que ficariam atrás do móvel pendurado
+function tampadosPor(m){
+  if (!pendurado(m)) return [];
+  const [fx, fz] = frenteDe(m), b = baseDe(m);
+  return state.devices.filter(d => {
+    if (TYPES[d.type]?.mount !== 'wall' || d.nx*fx + d.nz*fz < 0.99) return false;
+    const dx = d.x - m.x, dz = d.z - m.z, [w, h] = deviceSize(d.type);
+    return Math.abs(dx*fx + dz*fz + m.c/2) < 0.05 && Math.abs(dx*fz - dz*fx) < (m.l + w)/2 - 0.001 && d.y + h/2 > b + 0.001 && d.y - h/2 < b + m.a - 0.001;
+  });
+}
+
 // ----- colocar, mover, girar -----
 const movelSel = () => selected?.kind === 'movel' ? state.moveis.find(m => m.id === selected.id) : null;
+// pendurado na parede: segue a parede sob o mouse, como uma tomada; du = onde ele foi agarrado, ao longo da parede
+function pendurar(m, hit, du = 0){
+  const s = wallHitToSurface(hit);
+  m.rot = +(Math.atan2(s.nx, s.nz) * 180 / Math.PI).toFixed(1); m.livre = false;
+  m.x = snap(s.x + s.nz*du, 0.01); m.z = snap(s.z - s.nx*du, 0.01);
+  // o arredondamento vale só ao longo da parede; o fundo fica encostado nela
+  const k = (s.x - m.x)*s.nx + (s.z - m.z)*s.nz + m.c/2;
+  m.x += s.nx*k; m.z += s.nz*k; encostar(m);
+}
+// ponto sob o mouse: na planta, o chão (vai para a parede mais próxima); no 3D, a parede, de preferência a que ele já ocupa
+function sobPendurado(event, m){
+  if (mode2D) { pick(event, []); const p = raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0)), new THREE.Vector3()); return p && { point: p }; }
+  const dele = o => { const e = noEixoDaParede(o.userData.w, m); return e.at > 0.99 && Math.abs(Math.abs(e.v) - e.hv - e.esp) < 0.02; };
+  return (m && pick(event, wallMeshes.filter(dele))) || pick(event, wallMeshes);
+}
+function moverPendurado(m, hit, g){
+  if (mode2D) posicionar(m, snap(hit.point.x + g.dx, 0.01), snap(hit.point.z + g.dz, 0.01), Infinity);
+  else pendurar(m, hit, g.du);
+}
 function colocarMovel(type, event){
   // parede opaca recebe o clique; parede transparente deixa passar para o piso
   const solidas = !mode2D && +document.getElementById('opac').value > 0.6;
-  const hit = pick(event, solidas ? [...wallMeshes, ...floorMeshes] : floorMeshes); if (!hit) return;
-  const p = hit.object.userData.kind === 'wall' ? wallHitToSurface(hit) : hit.point;
-  const { l, c, a } = MOVEIS[type];
-  const m = { id: uid(), type, x: 0, z: 0, rot: 0, l, c, a, nome: '', livre: false };
-  posicionar(m, p.x, p.z, 0.5);
+  const { l, c, a, base } = MOVEIS[type], naParede = base !== undefined;
+  const hit = naParede ? sobPendurado(event) : pick(event, solidas ? [...wallMeshes, ...floorMeshes] : floorMeshes); if (!hit) return;
+  const m = { id: uid(), type, x: 0, z: 0, rot: 0, l, c, a, nome: '', livre: false, base };
+  if (naParede) moverPendurado(m, hit, { dx: 0, dz: 0, du: 0 });
+  else { const p = hit.object.userData.kind === 'wall' ? wallHitToSurface(hit) : hit.point; posicionar(m, p.x, p.z, 0.5); }
   snapshot(); state.moveis.push(m);
   document.getElementById('verMoveis').checked = true;
   selected = { kind:'movel', id:m.id };
   setTool('select'); commit(); switchTab('props');
 }
 function girarMovel(graus){
-  const m = movelSel(); if (!m) return;
+  const m = movelSel(); if (!m || pendurado(m)) return;
   snapshot(); m.rot = ((graus ?? m.rot + 90) % 360 + 360) % 360; m.livre = true; encostar(m); commit();
 }
 function propsMovel(){
   const m = movelSel(); if (!m) return '';
-  const r = roomAt(m.x, m.z), campo = (f, nome, dica) => `<div class="field"><label title="${dica}">${nome} (cm)</label><input type="number" step="1" min="5" max="500" data-mov="${f}" value="${+(m[f] * 100).toFixed(1)}"></div>`;
+  const r = roomAt(m.x, m.z), campo = (f, nome, dica, min = 5) => `<div class="field"><label title="${dica}">${nome} (cm)</label><input type="number" step="1" min="${min}" max="500" data-mov="${f}" value="${+((f === 'base' ? baseDe(m) : m[f]) * 100).toFixed(1)}"></div>`;
+  const pend = pendurado(m), tampa = tampadosPor(m), passa = pend && baseDe(m) + m.a > forro() + 0.001;
   return `<h3>${esc(m.nome || MOVEIS[m.type].nome)}</h3>
     <div class="field"><label>Tipo</label><select data-mov="type">${Object.entries(MOVEIS).map(([k, v]) => `<option value="${k}" ${k === m.type ? 'selected' : ''}>${v.nome}</option>`).join('')}</select></div>
     <div class="field"><label>Descrição</label><input data-mov="nome" value="${esc(m.nome)}" placeholder="ex.: marca e modelo"></div>
-    ${campo('c', 'Comprimento', 'da parede para a frente')}${campo('l', 'Largura', 'de lado a lado')}${campo('a', 'Altura', 'do piso ao topo')}
+    ${pend ? campo('l', 'Largura', 'de lado a lado') + campo('a', 'Altura', 'de baixo até o topo do espelho') + campo('base', 'Do piso até a base', 'altura em que ele começa', 0) + campo('c', 'Espessura', 'da parede para a frente', 1)
+      + `<div class="field"><label>Topo</label><div class="ro ${passa ? 'bad' : ''}">${cm(baseDe(m) + m.a)} cm do piso${passa ? ': passa do forro' : ''}</div></div>`
+      + (tampa.length ? `<div class="field"><label>Atenção</label><div class="ro bad">fica em cima da caixa: ${tampa.map(d => esc(TYPES[d.type].nome)).join(', ')}</div></div>` : '')
+    : campo('c', 'Comprimento', 'da parede para a frente') + campo('l', 'Largura', 'de lado a lado') + campo('a', 'Altura', 'do piso ao topo')}
     ${m.type === 'vaso' ? `<p class="note">Altura total com a caixa acoplada; o assento fica a ${cm(ASSENTO)} cm. Com altura de até 55 cm o vaso é desenhado sem caixa.</p>` : ''}
-    <div class="field"><label>Giro (graus)</label><input type="number" step="15" data-mov="rot" value="${m.rot}"></div>
+    ${pend ? '' : `<div class="field"><label>Giro (graus)</label><input type="number" step="15" data-mov="rot" value="${m.rot}"></div>`}
     <div class="field"><label>Cômodo</label><div class="ro">${r ? r.nome : '—'}</div></div>
     <div class="field"><label>Espaço livre</label><div class="ro ${bateNaParede(m) ? 'bad' : ''}">${bateNaParede(m) ? 'não cabe aqui: bate na parede' : textoFolgas(m)}</div></div>
-    <div class="btnrow"><button class="b pri" data-mact="girar">Girar 90° (R)</button><button class="b" data-mact="parede">Alinhar com a parede</button><button class="b" data-mact="dup">Duplicar</button><button class="b danger" data-act="del">Excluir</button></div>
-    <p class="note">Para mover: arraste o móvel na vista. Ele encosta sozinho nas paredes. Comprimento é a medida da parede para a frente; esquerda e direita são de quem olha o móvel de frente.</p>`;
+    <div class="btnrow">${pend ? '' : '<button class="b pri" data-mact="girar">Girar 90° (R)</button><button class="b" data-mact="parede">Alinhar com a parede</button>'}<button class="b" data-mact="dup">Duplicar</button><button class="b danger" data-act="del">Excluir</button></div>
+    <p class="note">${pend ? 'Para mover: arraste o espelho pela parede. A altura muda só no campo acima.' : 'Para mover: arraste o móvel na vista. Ele encosta sozinho nas paredes. Comprimento é a medida da parede para a frente;'} ${pend ? 'Esquerda' : 'esquerda'} e direita são de quem olha o móvel de frente.</p>`;
 }
 body.addEventListener('change', e => {
   const f = e.target.dataset.mov, m = f && movelSel(); if (!m) return;
@@ -2143,8 +2201,9 @@ body.addEventListener('change', e => {
   else {
     // o fundo do móvel fica no lugar; quem muda é a frente
     const [fx, fz] = frenteDe(m), antes = m.c;
-    if (f === 'type') { const { l, c, a } = MOVEIS[e.target.value]; Object.assign(m, { type: e.target.value, l, c, a }); }
-    else if (v > 0) m[f] = Math.min(5, Math.max(0.05, v / 100));
+    if (f === 'type') { const { l, c, a, base } = MOVEIS[e.target.value]; Object.assign(m, { type: e.target.value, l, c, a, base }); }
+    else if (f === 'base') { if (v >= 0) m.base = Math.min(H, v / 100); }
+    else if (v > 0) m[f] = Math.min(5, Math.max(f === 'c' && pendurado(m) ? 0.01 : 0.05, v / 100));
     m.x += fx * (m.c - antes) / 2; m.z += fz * (m.c - antes) / 2; encostar(m);
   }
   commit();
@@ -2159,7 +2218,7 @@ body.addEventListener('click', e => {
     state.moveis.push(n); selected = { kind:'movel', id:n.id }; commit();
   }
 });
-document.getElementById('moveisPal').innerHTML = Object.entries(MOVEIS).map(([k, t]) => `<button class="tool" data-tool="movel:${k}">${t.nome}<span class="med">${cm(t.l)}×${cm(t.c)}</span></button>`).join('');
+document.getElementById('moveisPal').innerHTML = Object.entries(MOVEIS).map(([k, t]) => `<button class="tool" data-tool="movel:${k}">${t.nome}<span class="med">${cm(t.l)}×${cm(t.base !== undefined ? t.a : t.c)}</span></button>`).join('');
 document.getElementById('verMoveis').onchange = e => { if (!e.target.checked && movelSel()) { selected = null; renderPanel(); } rebuildMoveis(); };
 
 /* =====================================================================
