@@ -110,6 +110,8 @@
   .visita header button{padding:8px 14px;font-size:14px}
   .visita #btnLista{display:inline-block}
   .visita #visita{display:block;background:#fff;border-top:1px solid var(--line);padding:10px 12px max(12px,env(safe-area-inset-bottom));font-size:15px}
+  #v-moveis{position:absolute;left:10px;bottom:10px;z-index:2;border:1px solid var(--line);background:rgba(255,255,255,.94);border-radius:18px;padding:9px 14px;font:inherit;font-size:14px;color:var(--ink)}
+  #v-moveis[hidden]{display:none}
   #v-comodos{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px}
   #v-comodos button{flex:none;border:1px solid var(--line);background:#faf9f7;border-radius:18px;padding:8px 14px;font:inherit;font-size:14px;color:var(--ink)}
   #v-comodos button[aria-current=true]{background:var(--acc);border-color:var(--acc);color:#111;font-weight:600}
@@ -1815,6 +1817,7 @@ window.addEventListener('keydown', e => {
    Só olha: não edita, não lê nem grava o projeto do navegador.
    ===================================================================== */
 let voo = null;               // câmera indo até a próxima vista
+const moveisNaFrente = new Set();   // ids dos móveis que tampariam o ponto mostrado
 let iVisita = -1;             // ponto mostrado, na ordem da lista (-1 = casa toda)
 function voar(pos, alvo){
   voo = { t: 0, p0: camera.position.clone(), a0: controls.target.clone(), pos: new THREE.Vector3(...pos), alvo: new THREE.Vector3(...alvo) };
@@ -1851,12 +1854,22 @@ function focarPonto(i){
   for (const w of WALLS) if (vistos.some(([x, z]) => atravessa(cx, cz, x, z, w))) ocultas.add(w);
   groups.labels.visible = false;                  // os nomes dos cômodos aparecem através das paredes e atrapalham de perto
   opacidadeVisita(1); atualizarOcultas();
+  // móvel que taparia a caixa, a plaquinha ou a descida do eletroduto some só nesta vista
+  moveisNaFrente.clear(); rebuildMoveis();
+  const olho = new THREE.Vector3(cx, 1.42, cz), alvos = [[d.x, d.y, d.z], [d.x, state.settings.forro - 0.1, d.z]];
+  if (ref) alvos.push([ref.x, d.y, ref.z]);
+  if (p) for (const s of [-1, 1]) alvos.push([p.x + rx*s*p.w/2, p.v, p.z + rz*s*p.w/2]);
+  for (const [x, y, z] of alvos) {
+    const dir = new THREE.Vector3(x + d.nx*0.03, y, z + d.nz*0.03).sub(olho), longe = dir.length();
+    for (const h of new THREE.Raycaster(olho, dir.normalize(), 0, longe).intersectObjects(movelObjs, false)) moveisNaFrente.add(h.object.userData.id);
+  }
+  if (moveisNaFrente.size) rebuildMoveis();
   voar([cx, 1.42, cz], [ax, 1.32, az]);
   textoVisita(linhas);
 }
 function vistaGeral(){
   selected = null; ocultas.clear(); groups.labels.visible = true;
-  opacidadeVisita(0.85); atualizarOcultas();
+  opacidadeVisita(0.85); atualizarOcultas(); moveisNaFrente.clear(); rebuildMoveis();
 }
 function casaToda(){
   iVisita = -1;
@@ -1894,6 +1907,13 @@ async function iniciarVisita(){
     state = s; state.settings.forro ??= 2.60; rebuildForro();
   } catch { document.getElementById('v-texto').textContent = 'Não consegui abrir o projeto. Confira a internet e recarregue a página.'; return; }
   setTool('ver'); setMedidas(true); setPedreiro(true);
+  if (state.moveis?.length) {
+    const ver = document.getElementById('verMoveis'), b = document.createElement('button');
+    b.id = 'v-moveis'; view.append(b);
+    const rotulo = () => b.textContent = ver.checked ? 'Ocultar móveis' : 'Mostrar móveis';
+    b.onclick = () => { ver.checked = !ver.checked; rebuildMoveis(); rotulo(); };
+    rotulo();
+  }
   const denovo = () => mode2D ? plantaVisita() : iVisita >= 0 ? focarPonto(iVisita) : casaToda();
   document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => b.dataset.view === '2d' ? plantaVisita() : casaToda());
   document.getElementById('visita').addEventListener('click', e => {
@@ -1996,10 +2016,10 @@ function rebuildMoveis(){
   state.moveis ??= [];         // projetos salvos antes de existirem móveis
   groups.moveis.traverse(o => { if (o.isMesh) o.geometry.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } });
   groups.moveis.clear(); movelObjs.length = 0;
-  // na planta do pedreiro e no celular dele os móveis tampariam as caixas
-  groups.moveis.visible = !VISITA && !(pedreiro && mode2D) && document.getElementById('verMoveis').checked;
+  // na planta do modo pedreiro os móveis tampariam as caixas; no celular ele tem o botão para ocultar
+  groups.moveis.visible = (VISITA || !(pedreiro && mode2D)) && document.getElementById('verMoveis').checked;
   for (const m of state.moveis) {
-    if (!MOVEIS[m.type]) continue;
+    if (!MOVEIS[m.type] || moveisNaFrente.has(m.id)) continue;
     const sel = selected && selected.kind === 'movel' && selected.id === m.id, g = new THREE.Group();
     g.position.set(m.x, 0.004, m.z); g.rotation.y = m.rot * Math.PI / 180;
     for (const [geo, x, y, z, cor] of pecasMovel(m)) {

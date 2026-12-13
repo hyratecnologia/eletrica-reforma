@@ -64,19 +64,6 @@
   ],
   "devices": [
     {
-      "id": "3mgte87",
-      "type": "tug_baixa",
-      "x": 1.94,
-      "z": 7.69,
-      "y": 0.3,
-      "nx": -1,
-      "nz": 0,
-      "pot": 100,
-      "nome": "",
-      "circuito": "C3",
-      "obs": ""
-    },
-    {
       "id": "m9gxnec",
       "type": "interruptor",
       "x": 1.94,
@@ -145,8 +132,8 @@
       "id": "2j5t7vy",
       "type": "chuveiro",
       "x": 0.16,
-      "z": 4.15,
-      "y": 2.2,
+      "z": 3.865,
+      "y": 2.4,
       "nx": 1,
       "nz": 0,
       "pot": 7500,
@@ -294,48 +281,17 @@
         [
           0.16,
           2.65,
-          4.15
+          3.865
         ],
         [
           0.16,
-          2.2,
-          4.15
+          2.4,
+          3.865
         ]
       ],
       "diam": 20,
       "circuitos": [
         "C8"
-      ],
-      "obs": "gerado automaticamente",
-      "auto": true
-    },
-    {
-      "id": "kumhxwk",
-      "pts": [
-        [
-          1.94,
-          0.3,
-          7.69
-        ],
-        [
-          1.94,
-          2.65,
-          7.69
-        ],
-        [
-          1.05,
-          2.65,
-          7.69
-        ],
-        [
-          1.05,
-          2.65,
-          8.25
-        ]
-      ],
-      "diam": 20,
-      "circuitos": [
-        "C3"
       ],
       "obs": "gerado automaticamente",
       "auto": true
@@ -496,6 +452,56 @@
       "circuitos": [],
       "obs": "gerado automaticamente",
       "auto": true
+    }
+  ],
+  "moveis": [
+    {
+      "id": "chc7kam",
+      "type": "vaso",
+      "x": 0.445,
+      "z": 5.19,
+      "rot": 90,
+      "l": 0.42,
+      "c": 0.57,
+      "a": 0.72,
+      "nome": "",
+      "livre": false
+    },
+    {
+      "id": "2sso3vp",
+      "type": "lavatorio",
+      "x": 0.385,
+      "z": 6.13,
+      "rot": 90,
+      "l": 0.9,
+      "c": 0.45,
+      "a": 0.85,
+      "nome": "",
+      "livre": false
+    },
+    {
+      "id": "tzxzwgj",
+      "type": "outro",
+      "x": 0.285,
+      "z": 5.57,
+      "rot": 90,
+      "l": 0.25,
+      "c": 0.25,
+      "a": 0.3,
+      "nome": "",
+      "livre": false
+    },
+    {
+      "id": "cotfqod",
+      "type": "outro",
+      "x": 1.04,
+      "z": 4.83,
+      "rot": -90,
+      "l": 0.05,
+      "c": 1.76,
+      "a": 2,
+      "nome": "",
+      "livre": false
     }
   ]
 }
